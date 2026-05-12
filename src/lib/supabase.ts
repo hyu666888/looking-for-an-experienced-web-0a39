@@ -1,10 +1,2 @@
-import { createClient } from '@supabase/supabase-js'
-
-export const supabase = createClient(
-  import.meta.env.VITE_SUPABASE_URL ?? '',
-  import.meta.env.VITE_SUPABASE_ANON_KEY ?? ''
-)
-
-export const isSupabaseConfigured = (): boolean => {
-  return !!(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY)
-}
+// Supabase removed — using localStorage via src/lib/db.ts
+export const isSupabaseConfigured = () => true

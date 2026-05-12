@@ -1,8 +1,6 @@
 import React from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './lib/AuthContext'
-import { isSupabaseConfigured } from './lib/supabase'
-import SetupInstructions from './components/SetupInstructions'
 
 // Pages
 import LandingPage from './pages/LandingPage'
@@ -36,10 +34,6 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
 }
 
 const AppRoutes: React.FC = () => {
-  if (!isSupabaseConfigured()) {
-    return <SetupInstructions />
-  }
-
   return (
     <Routes>
       <Route path={`${BASE}/`} element={<LandingPage />} />

@@ -4,7 +4,7 @@ import {
   Plus, Pencil, Trash2, ChevronDown, ChevronUp,
   ToggleLeft, ToggleRight, X, Check, Tag
 } from 'lucide-react'
-import { supabase } from '../../lib/supabase'
+import * as db from '../../lib/db'
 import type { Restaurant, Category, MenuItem } from '../../types'
 
 interface OutletContext {
@@ -56,20 +56,13 @@ const MenuManager: React.FC = () => {
     }
   }, [restaurant])
 
-  const fetchData = async () => {
-    if (!restaurant) return
+  const fetchData = () => {
     setLoading(true)
-    const [catRes, itemRes] = await Promise.all([
-      supabase.from('categories').select('*').eq('restaurant_id', restaurant.id).order('position'),
-      supabase.from('menu_items').select('*').eq('restaurant_id', restaurant.id).order('position'),
-    ])
-    if (catRes.data) setCategories(catRes.data as Category[])
-    if (itemRes.data) setItems(itemRes.data as MenuItem[])
-
-    // Expand all categories by default
-    if (catRes.data) {
-      setExpandedCategories(new Set(catRes.data.map((c: Category) => c.id)))
-    }
+    const cats = db.getCategories().sort((a, b) => a.position - b.position)
+    const its = db.getItems().sort((a, b) => a.position - b.position)
+    setCategories(cats)
+    setItems(its)
+    setExpandedCategories(new Set(cats.map(c => c.id)))
     setLoading(false)
   }
 
@@ -83,30 +76,21 @@ const MenuManager: React.FC = () => {
   }
 
   // Category CRUD
-  const saveCategory = async () => {
-    if (!restaurant || !categoryName.trim()) return
+  const saveCategory = () => {
+    if (!categoryName.trim()) return
     setCategoryLoading(true)
     setError(null)
 
     try {
       if (editingCategory) {
-        const { error } = await supabase
-          .from('categories')
-          .update({ name: categoryName.trim() })
-          .eq('id', editingCategory.id)
-        if (error) throw error
+        db.saveCategory({ id: editingCategory.id, name: categoryName.trim() })
       } else {
-        const { error } = await supabase.from('categories').insert({
-          restaurant_id: restaurant.id,
-          name: categoryName.trim(),
-          position: categories.length,
-        })
-        if (error) throw error
+        db.saveCategory({ name: categoryName.trim(), position: categories.length })
       }
       setCategoryName('')
       setShowCategoryForm(false)
       setEditingCategory(null)
-      await fetchData()
+      fetchData()
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Error saving category')
     } finally {
@@ -114,10 +98,10 @@ const MenuManager: React.FC = () => {
     }
   }
 
-  const deleteCategory = async (id: string) => {
+  const deleteCategory = (id: string) => {
     if (!confirm('Delete this category? Items in it will become uncategorized.')) return
-    await supabase.from('categories').delete().eq('id', id)
-    await fetchData()
+    db.deleteCategory(id)
+    fetchData()
   }
 
   const startEditCategory = (cat: Category) => {
@@ -127,14 +111,13 @@ const MenuManager: React.FC = () => {
   }
 
   // Item CRUD
-  const saveItem = async () => {
-    if (!restaurant || !itemForm.name.trim() || !itemForm.price) return
+  const saveItem = () => {
+    if (!itemForm.name.trim() || !itemForm.price) return
     setItemLoading(true)
     setError(null)
 
     try {
-      const payload = {
-        restaurant_id: restaurant.id,
+      const payload: Partial<MenuItem> = {
         name: itemForm.name.trim(),
         description: itemForm.description.trim() || null,
         price: parseFloat(itemForm.price),
@@ -144,20 +127,15 @@ const MenuManager: React.FC = () => {
       }
 
       if (editingItem) {
-        const { error } = await supabase.from('menu_items').update(payload).eq('id', editingItem.id)
-        if (error) throw error
+        db.saveItem({ ...payload, id: editingItem.id })
       } else {
-        const { error } = await supabase.from('menu_items').insert({
-          ...payload,
-          position: items.length,
-        })
-        if (error) throw error
+        db.saveItem({ ...payload, position: items.length })
       }
 
       setShowItemForm(false)
       setItemForm(defaultItemForm)
       setEditingItem(null)
-      await fetchData()
+      fetchData()
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Error saving item')
     } finally {
@@ -165,14 +143,14 @@ const MenuManager: React.FC = () => {
     }
   }
 
-  const deleteItem = async (id: string) => {
+  const deleteItem = (id: string) => {
     if (!confirm('Delete this menu item?')) return
-    await supabase.from('menu_items').delete().eq('id', id)
-    await fetchData()
+    db.deleteItem(id)
+    fetchData()
   }
 
-  const toggleAvailability = async (item: MenuItem) => {
-    await supabase.from('menu_items').update({ available: !item.available }).eq('id', item.id)
+  const toggleAvailability = (item: MenuItem) => {
+    db.saveItem({ id: item.id, available: !item.available })
     setItems(prev => prev.map(i => i.id === item.id ? { ...i, available: !i.available } : i))
   }
 

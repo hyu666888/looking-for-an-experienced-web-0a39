@@ -1,9 +1,11 @@
 import React, { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Utensils, Eye, EyeOff, LogIn } from 'lucide-react'
-import { supabase } from '../lib/supabase'
+import { startSession } from '../lib/AuthContext'
 
 const BASE = '/looking-for-an-experienced-web-0a39'
+
+const DEMO_PASSWORD = 'admin123'
 
 const LoginPage: React.FC = () => {
   const navigate = useNavigate()
@@ -19,8 +21,10 @@ const LoginPage: React.FC = () => {
     setLoading(true)
 
     try {
-      const { error } = await supabase.auth.signInWithPassword({ email, password })
-      if (error) throw error
+      if (password !== DEMO_PASSWORD) {
+        throw new Error('Use password: admin123')
+      }
+      startSession(email)
       navigate(`${BASE}/dashboard`)
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'An error occurred')
@@ -46,6 +50,11 @@ const LoginPage: React.FC = () => {
           <div className="mb-6">
             <h1 className="text-2xl font-bold text-gray-900">Welcome back</h1>
             <p className="text-gray-500 mt-1">Sign in to manage your restaurant menu</p>
+          </div>
+
+          {/* Demo notice */}
+          <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg text-blue-700 text-sm">
+            <strong>Demo mode:</strong> Use any email and password <code className="bg-blue-100 px-1 rounded font-mono">admin123</code>.
           </div>
 
           {error && (
@@ -82,7 +91,7 @@ const LoginPage: React.FC = () => {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="input-field pr-10"
-                  placeholder="••••••••"
+                  placeholder="admin123"
                   required
                   autoComplete="current-password"
                 />

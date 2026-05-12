@@ -5,7 +5,7 @@ import {
   Settings, LogOut, Menu, X
 } from 'lucide-react'
 import { useAuth } from '../../lib/AuthContext'
-import { supabase } from '../../lib/supabase'
+import { getRestaurant } from '../../lib/db'
 import type { Restaurant } from '../../types'
 
 const BASE = '/looking-for-an-experienced-web-0a39'
@@ -24,16 +24,8 @@ const DashboardLayout: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   useEffect(() => {
-    if (user) {
-      supabase
-        .from('restaurants')
-        .select('*')
-        .eq('user_id', user.id)
-        .single()
-        .then(({ data }) => {
-          if (data) setRestaurant(data as Restaurant)
-        })
-    }
+    const r = getRestaurant()
+    if (r) setRestaurant(r)
   }, [user])
 
   const handleSignOut = async () => {

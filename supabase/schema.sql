@@ -1,4 +1,7 @@
 -- MenuMaster Database Schema
+-- NOTE: The app currently uses localStorage (src/lib/db.ts) instead of Supabase.
+-- This file is kept for future backend migration. To migrate to a real database,
+-- paste this schema into the Supabase SQL Editor and update src/lib/db.ts accordingly.
 -- Paste this into the Supabase SQL Editor to set up your database
 
 create table restaurants (

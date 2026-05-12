@@ -17,7 +17,7 @@
 import React, { useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { Utensils, MapPin, AlertCircle } from 'lucide-react'
-import { supabase } from '../lib/supabase'
+import { getRestaurant, getCategories, getItems, recordView } from '../lib/db'
 import type { Restaurant, Category, MenuItem } from '../types'
 
 const BASE = '/looking-for-an-experienced-web-0a39'
@@ -38,46 +38,36 @@ const PublicMenu: React.FC = () => {
     }
   }, [slug])
 
-  const fetchMenu = async () => {
+  const fetchMenu = () => {
     if (!slug) return
     setLoading(true)
 
     try {
-      // Fetch restaurant by slug
-      const { data: rest, error } = await supabase
-        .from('restaurants')
-        .select('*')
-        .eq('slug', slug)
-        .single()
+      // Find restaurant by slug from localStorage
+      const rest = getRestaurant()
 
-      if (error || !rest) {
+      if (!rest || rest.slug !== slug) {
         setNotFound(true)
         setLoading(false)
         return
       }
 
-      setRestaurant(rest as Restaurant)
+      setRestaurant(rest)
 
-      // Record overall page view (no specific item/category)
-      supabase.from('page_views').insert({
-        restaurant_id: rest.id,
-        menu_item_id: null,
-        category_id: null,
-      }).then(() => {})
+      // Record overall page view
+      recordView({ menu_item_id: null, category_id: null })
 
-      // Fetch categories and items in parallel
-      const [catRes, itemRes] = await Promise.all([
-        supabase.from('categories').select('*').eq('restaurant_id', rest.id).order('position'),
-        supabase.from('menu_items').select('*').eq('restaurant_id', rest.id).eq('available', true).order('position'),
-      ])
+      // Load categories and items
+      const cats = getCategories().sort((a, b) => a.position - b.position)
+      const its = getItems()
+        .filter(i => i.available)
+        .sort((a, b) => a.position - b.position)
 
-      if (catRes.data) {
-        setCategories(catRes.data as Category[])
-        if (catRes.data.length > 0) {
-          setActiveCategory(catRes.data[0].id)
-        }
+      setCategories(cats)
+      setItems(its)
+      if (cats.length > 0) {
+        setActiveCategory(cats[0].id)
       }
-      if (itemRes.data) setItems(itemRes.data as MenuItem[])
     } finally {
       setLoading(false)
     }
@@ -86,32 +76,19 @@ const PublicMenu: React.FC = () => {
   const recordItemView = (item: MenuItem, categoryId: string | null) => {
     if (viewedItems.has(item.id)) return
     setViewedItems(prev => new Set([...prev, item.id]))
-
-    if (restaurant) {
-      supabase.from('page_views').insert({
-        restaurant_id: restaurant.id,
-        menu_item_id: item.id,
-        category_id: categoryId,
-      }).then(() => {})
-    }
+    recordView({ menu_item_id: item.id, category_id: categoryId })
   }
 
   const recordCategoryView = (categoryId: string) => {
-    if (!restaurant) return
-    supabase.from('page_views').insert({
-      restaurant_id: restaurant.id,
-      menu_item_id: null,
-      category_id: categoryId,
-    }).then(() => {})
+    recordView({ menu_item_id: null, category_id: categoryId })
   }
 
   const handleCategoryClick = (catId: string) => {
     setActiveCategory(catId)
     recordCategoryView(catId)
-    // Smooth scroll to category section
     const el = document.getElementById(`cat-${catId}`)
     if (el) {
-      const offset = 140 // header + category tabs height
+      const offset = 140
       const top = el.getBoundingClientRect().top + window.scrollY - offset
       window.scrollTo({ top, behavior: 'smooth' })
     }
@@ -157,6 +134,11 @@ const PublicMenu: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-gray-50">
+      {/* Local demo notice */}
+      <div className="bg-amber-50 border-b border-amber-200 text-amber-700 text-xs text-center py-2 px-4">
+        This is a local demo — data is stored in this browser only. For a live menu your customers can view, contact us to upgrade.
+      </div>
+
       {/* Restaurant Header */}
       <div className="bg-gradient-to-br from-primary-500 to-amber-600 text-white">
         <div className="max-w-2xl mx-auto px-4 py-10 text-center">

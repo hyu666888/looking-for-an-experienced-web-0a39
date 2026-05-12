@@ -2,7 +2,7 @@ import React, { useEffect, useState, useRef } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { Save, QrCode, Download, ExternalLink, Check } from 'lucide-react'
 import { QRCodeCanvas } from 'qrcode.react'
-import { supabase } from '../../lib/supabase'
+import { getRestaurant, saveRestaurant } from '../../lib/db'
 import type { Restaurant } from '../../types'
 
 const BASE = '/looking-for-an-experienced-web-0a39'
@@ -23,10 +23,11 @@ const Settings: React.FC = () => {
   const qrRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (restaurant) {
-      setName(restaurant.name)
-      setDescription(restaurant.description ?? '')
-      setSlug(restaurant.slug)
+    const r = restaurant ?? getRestaurant()
+    if (r) {
+      setName(r.name)
+      setDescription(r.description ?? '')
+      setSlug(r.slug)
     }
   }, [restaurant])
 
@@ -34,27 +35,20 @@ const Settings: React.FC = () => {
     ? `${window.location.origin}${BASE}/menu/${restaurant.slug}`
     : ''
 
-  const handleSave = async (e: React.FormEvent) => {
+  const handleSave = (e: React.FormEvent) => {
     e.preventDefault()
     if (!restaurant) return
     setLoading(true)
     setError(null)
 
     try {
-      const { data, error } = await supabase
-        .from('restaurants')
-        .update({
-          name: name.trim(),
-          description: description.trim() || null,
-          slug: slug.trim().toLowerCase().replace(/\s+/g, '-'),
-        })
-        .eq('id', restaurant.id)
-        .select()
-        .single()
-
-      if (error) throw error
-      if (data) setRestaurant(data as Restaurant)
-
+      const updated = saveRestaurant({
+        id: restaurant.id,
+        name: name.trim(),
+        description: description.trim() || null,
+        slug: slug.trim().toLowerCase().replace(/\s+/g, '-'),
+      })
+      setRestaurant(updated)
       setSaved(true)
       setTimeout(() => setSaved(false), 3000)
     } catch (err: unknown) {
@@ -79,6 +73,11 @@ const Settings: React.FC = () => {
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-gray-900">Settings</h1>
         <p className="text-gray-500 mt-1">Manage your restaurant profile and QR code</p>
+      </div>
+
+      {/* Local demo notice */}
+      <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-xl text-sm text-amber-700">
+        This is a local demo — data is stored in this browser only. For a live menu your customers can view, contact us to upgrade.
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -132,24 +131,6 @@ const Settings: React.FC = () => {
                 rows={3}
                 placeholder="Tell customers about your restaurant..."
               />
-            </div>
-
-            <div className="pt-2">
-              <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg mb-4">
-                <div className="text-xs text-gray-500">
-                  <span className="font-medium">Subscription:</span>{' '}
-                  <span className={`font-semibold ${restaurant?.subscription_status === 'active' ? 'text-green-600' : 'text-amber-600'}`}>
-                    {restaurant?.subscription_status === 'active' ? 'Active' : 'Trial'}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => alert('Stripe integration coming soon!')}
-                  className="ml-auto text-xs btn-primary py-1.5 px-3"
-                >
-                  Upgrade — $29/mo
-                </button>
-              </div>
             </div>
 
             <button type="submit" disabled={loading} className="btn-primary w-full">

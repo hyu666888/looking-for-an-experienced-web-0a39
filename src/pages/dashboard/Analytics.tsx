@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { BarChart3, TrendingUp, Eye } from 'lucide-react'
-import { supabase } from '../../lib/supabase'
-import type { Restaurant, Category, MenuItem } from '../../types'
+import { getViews, getItems, getCategories } from '../../lib/db'
+import type { Restaurant } from '../../types'
 
 interface OutletContext {
   restaurant: Restaurant | null
@@ -28,31 +28,13 @@ const Analytics: React.FC = () => {
     }
   }, [restaurant])
 
-  const fetchAnalytics = async () => {
-    if (!restaurant) return
+  const fetchAnalytics = () => {
     setLoading(true)
-
     try {
-      // Total views
-      const { count } = await supabase
-        .from('page_views')
-        .select('id', { count: 'exact', head: true })
-        .eq('restaurant_id', restaurant.id)
+      const views = getViews()
+      setTotalViews(views.length)
 
-      setTotalViews(count ?? 0)
-
-      // Get all page views with item and category ids
-      const { data: views } = await supabase
-        .from('page_views')
-        .select('menu_item_id, category_id')
-        .eq('restaurant_id', restaurant.id)
-
-      if (!views) {
-        setLoading(false)
-        return
-      }
-
-      // Count views per item
+      // Count views per item and category
       const itemCounts: Record<string, number> = {}
       const categoryCounts: Record<string, number> = {}
 
@@ -65,49 +47,23 @@ const Analytics: React.FC = () => {
         }
       }
 
-      // Fetch item names
-      const itemIds = Object.keys(itemCounts)
-      if (itemIds.length > 0) {
-        const { data: menuItems } = await supabase
-          .from('menu_items')
-          .select('id, name')
-          .in('id', itemIds)
+      // Map item ids to names
+      const menuItems = getItems()
+      const mappedItems: ViewCount[] = menuItems
+        .filter(i => itemCounts[i.id] !== undefined)
+        .map(i => ({ id: i.id, name: i.name, count: itemCounts[i.id], type: 'item' as const }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 10)
+      setItemViews(mappedItems)
 
-        if (menuItems) {
-          const mapped = (menuItems as Pick<MenuItem, 'id' | 'name'>[])
-            .map(item => ({
-              id: item.id,
-              name: item.name,
-              count: itemCounts[item.id] ?? 0,
-              type: 'item' as const,
-            }))
-            .sort((a, b) => b.count - a.count)
-            .slice(0, 10)
-          setItemViews(mapped)
-        }
-      }
-
-      // Fetch category names
-      const catIds = Object.keys(categoryCounts)
-      if (catIds.length > 0) {
-        const { data: cats } = await supabase
-          .from('categories')
-          .select('id, name')
-          .in('id', catIds)
-
-        if (cats) {
-          const mapped = (cats as Pick<Category, 'id' | 'name'>[])
-            .map(cat => ({
-              id: cat.id,
-              name: cat.name,
-              count: categoryCounts[cat.id] ?? 0,
-              type: 'category' as const,
-            }))
-            .sort((a, b) => b.count - a.count)
-            .slice(0, 10)
-          setCategoryViews(mapped)
-        }
-      }
+      // Map category ids to names
+      const cats = getCategories()
+      const mappedCats: ViewCount[] = cats
+        .filter(c => categoryCounts[c.id] !== undefined)
+        .map(c => ({ id: c.id, name: c.name, count: categoryCounts[c.id], type: 'category' as const }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 10)
+      setCategoryViews(mappedCats)
     } finally {
       setLoading(false)
     }

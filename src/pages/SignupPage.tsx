@@ -1,9 +1,12 @@
 import React, { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Utensils, Eye, EyeOff, UserPlus } from 'lucide-react'
-import { supabase } from '../lib/supabase'
+import { startSession } from '../lib/AuthContext'
+import { getRestaurant, saveRestaurant } from '../lib/db'
 
 const BASE = '/looking-for-an-experienced-web-0a39'
+
+const DEMO_PASSWORD = 'admin123'
 
 const generateSlug = (name: string): string => {
   return name
@@ -34,48 +37,25 @@ const SignupPage: React.FC = () => {
       setError('Restaurant name must be at least 2 characters.')
       return
     }
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters.')
+    if (password !== DEMO_PASSWORD) {
+      setError('Use password: admin123')
       return
     }
 
     setLoading(true)
 
     try {
-      // Create auth user
-      const { data: authData, error: authError } = await supabase.auth.signUp({
-        email,
-        password,
-      })
-
-      if (authError) throw authError
-      if (!authData.user) throw new Error('User creation failed')
-
-      const slug = generateSlug(restaurantName)
-
-      // Create restaurant profile
-      const { error: restaurantError } = await supabase.from('restaurants').insert({
-        user_id: authData.user.id,
-        name: restaurantName.trim(),
-        slug: slug || `restaurant-${Date.now()}`,
-        subscription_status: 'trial',
-      })
-
-      if (restaurantError) {
-        // If slug is taken, try with a suffix
-        if (restaurantError.code === '23505') {
-          const { error: retryError } = await supabase.from('restaurants').insert({
-            user_id: authData.user.id,
-            name: restaurantName.trim(),
-            slug: `${slug}-${Date.now()}`,
-            subscription_status: 'trial',
-          })
-          if (retryError) throw retryError
-        } else {
-          throw restaurantError
-        }
+      // Create restaurant if none exists yet
+      if (!getRestaurant()) {
+        const slug = generateSlug(restaurantName) || `restaurant-${Date.now()}`
+        saveRestaurant({
+          name: restaurantName.trim(),
+          slug,
+          description: null,
+        })
       }
 
+      startSession(email)
       navigate(`${BASE}/dashboard`)
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'An error occurred')
@@ -100,7 +80,12 @@ const SignupPage: React.FC = () => {
         <div className="bg-white rounded-2xl shadow-lg border border-gray-200 p-8">
           <div className="mb-6">
             <h1 className="text-2xl font-bold text-gray-900">Create your account</h1>
-            <p className="text-gray-500 mt-1">Start your 14-day free trial today</p>
+            <p className="text-gray-500 mt-1">Start building your digital menu today</p>
+          </div>
+
+          {/* Demo notice */}
+          <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg text-blue-700 text-sm">
+            <strong>Demo mode:</strong> Use any email and password <code className="bg-blue-100 px-1 rounded font-mono">admin123</code> to sign up. Data is stored in this browser only.
           </div>
 
           {error && (
@@ -157,7 +142,7 @@ const SignupPage: React.FC = () => {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="input-field pr-10"
-                  placeholder="Min. 6 characters"
+                  placeholder="admin123"
                   required
                   autoComplete="new-password"
                 />

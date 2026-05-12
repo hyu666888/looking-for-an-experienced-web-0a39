@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { UtensilsCrossed, BarChart3, Settings, QrCode, TrendingUp, ExternalLink } from 'lucide-react'
-import { supabase } from '../../lib/supabase'
+import { getItems, getCategories, getViews } from '../../lib/db'
 import { useAuth } from '../../lib/AuthContext'
 import type { Restaurant } from '../../types'
 
@@ -17,22 +17,11 @@ const DashboardHome: React.FC = () => {
   const [stats, setStats] = useState({ items: 0, categories: 0, views: 0 })
 
   useEffect(() => {
-    if (!restaurant) return
-
-    const fetchStats = async () => {
-      const [itemsRes, categoriesRes, viewsRes] = await Promise.all([
-        supabase.from('menu_items').select('id', { count: 'exact', head: true }).eq('restaurant_id', restaurant.id),
-        supabase.from('categories').select('id', { count: 'exact', head: true }).eq('restaurant_id', restaurant.id),
-        supabase.from('page_views').select('id', { count: 'exact', head: true }).eq('restaurant_id', restaurant.id),
-      ])
-      setStats({
-        items: itemsRes.count ?? 0,
-        categories: categoriesRes.count ?? 0,
-        views: viewsRes.count ?? 0,
-      })
-    }
-
-    fetchStats()
+    setStats({
+      items: getItems().length,
+      categories: getCategories().length,
+      views: getViews().length,
+    })
   }, [restaurant])
 
   const publicMenuUrl = restaurant
@@ -51,21 +40,13 @@ const DashboardHome: React.FC = () => {
         </p>
       </div>
 
-      {/* Subscription status banner */}
-      {restaurant?.subscription_status === 'trial' && (
-        <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-xl flex items-center justify-between gap-4">
-          <div>
-            <p className="font-semibold text-amber-800">You're on a free trial</p>
-            <p className="text-sm text-amber-600">Upgrade to unlock all features and keep your menu live.</p>
-          </div>
-          <button
-            onClick={() => alert('Stripe integration coming soon!')}
-            className="flex-shrink-0 px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-lg text-sm transition-colors"
-          >
-            Upgrade — $29/mo
-          </button>
-        </div>
-      )}
+      {/* Local demo notice */}
+      <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-xl">
+        <p className="font-semibold text-amber-800 text-sm">Local demo mode</p>
+        <p className="text-sm text-amber-600 mt-0.5">
+          Data is stored in this browser only. For a live menu your customers can view, contact us to upgrade.
+        </p>
+      </div>
 
       {/* Stats cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-8">
